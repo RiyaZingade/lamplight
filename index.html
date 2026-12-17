@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lamplight study rooms</title>
+<script>
+  /* Serve React from ./vendor instead of the CDN, so the app runs offline. */
+  window.__resources = {
+    'https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js': './vendor/react.production.min.js',
+    'https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js': './vendor/react-dom.production.min.js'
+  };
+</script>
+<script src="./js/dc-runtime.js"></script>
+<script src="./vendor/three.min.js"></script>
+<script src="./js/study-room.js"></script>
+<script src="./js/study-jazz.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1b2432}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #1b2432">
+<dc-import name="Main" start-room="{{ room }}" start-mode="{{ mode }}" start-panel="{{ panel }}" start-phase="{{ phase }}" start-time="{{ time }}" calm="{{ calm }}"></dc-import>
+</div>
+</x-dc>
+<!--
+  Optional URL parameters open the app in a given state (used by screens.html):
+    ?room=library|cafe|plants   &mode=solo|together|crowd
+    &panel=none|timer|todo|character|music|people   &phase=focus|short|long
+    &time=day|night   &calm=1   (room can also be train or balcony)
+  With no parameters, the app restores your last room, mode and settings.
+-->
+<script type="text/x-dc" data-dc-script="">
+class Component extends DCLogic {
+renderVals() {
+const q = new URLSearchParams(location.search), get = (k) => q.get(k) || undefined;
+return { room: get('room'), mode: get('mode'), panel: get('panel'), phase: get('phase'), time: get('time'), calm: q.get('calm') === '1' };
+}
+}
+</script>
+</body></html>

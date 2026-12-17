@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lamplight study room</title>
+<script src="./js/dc-runtime.js"></script>
+<script src="./vendor/three.min.js"></script>
+<script src="./js/study-room.js"></script>
+<script src="./js/study-jazz.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<style>
+body{margin:0}
+a{color:#ffd27a}a:hover{color:#ffe3ad}
+button,input{font:inherit}
+button{cursor:pointer}
+button:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+input::placeholder{color:#93a5bb;opacity:1}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{display:none}
+</style>
+</helmet>
+<div onPointerMove="{{ onPoint }}" style="position: relative; min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 20px; overflow: hidden; background: #1b2432; color: #fff6e4; font-family: Nunito, 'Trebuchet MS', sans-serif; font-size: 16px; line-height: 1.4">
+<canvas ref="{{ stage }}" role="img" aria-label="{{ sceneLabel }}" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block"></canvas>
+<sc-if value="{{ atDesk }}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 400px; pointer-events: none; background: linear-gradient(to top, rgba(20,24,36,.86), rgba(20,24,36,.5) 48%, rgba(20,24,36,0))"></div></sc-if>
+<div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: #1b2432; opacity: {{ veil }}; transition: opacity .35s"></div>
+
+<sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}"><p style="position: absolute; top: 42%; left: 28px; max-width: min(420px, calc(100% - 56px)); margin: 0; font-size: 18px; font-weight: 700">The 3D room needs WebGL, which is off in this browser. The timer and the music still work.</p></sc-if>
+<header style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<div style="height: 52px; display: flex; align-items: center; padding: 0 20px; border-radius: 26px; background: {{ hull }}; font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: 21px; color: {{ brandInk }}">Lamplight</div>
+<sc-if value="{{ atDesk }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Who is in the room" style="display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: #1b2432">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="2">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="height: 44px; padding: 0 17px; border: 0; border-radius: 22px; font-weight: 700; background: {{ m.bg }}; color: {{ m.fg }}">{{ m.label }}</button>
+</sc-for>
+</div>
+<div role="group" aria-label="Choose a room" style="display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: #1b2432">
+<sc-for list="{{ rooms }}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="height: 44px; padding: 0 15px; border: 0; border-radius: 22px; font-weight: 700; background: {{ m.bg }}; color: {{ m.fg }}">{{ m.label }}</button>
+</sc-for>
+</div>
+</sc-if>
+<div role="group" aria-label="Open a panel" style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 26px; background: {{ hull }}">
+<sc-for list="{{ tabs }}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{ m.pick }}" aria-expanded="{{ m.on }}" style="height: 44px; padding: 0 15px; border: 0; border-radius: 22px; font-weight: 700; background: {{ m.bg }}; color: {{ m.fg }}">{{ m.label }}</button>
+</sc-for>
+<a href="stats.html" style="height: 44px; padding: 0 15px; border-radius: 22px; display: flex; align-items: center; font-weight: 700; color: {{ ink }}; text-decoration: none">Stats</a>
+</div>
+<button type="button" onClick="{{ toggleNight }}" aria-label="{{ nightLabel }}" title="{{ nightLabel }}" style="width: 52px; height: 52px; flex: none; padding: 0; border: 0; border-radius: 26px; background: {{ hull }}; color: {{ brandInk }}; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ nightIcon }}"></path></svg></button>
+</header>
+<sc-if value="{{ onBreak }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Break timer" style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center">
+<div aria-hidden="true" style="display: flex; justify-content: space-between; width: 190px; height: 84px"><span style="width: 5px; background: #5a2440"></span><span style="width: 5px; background: #5a2440"></span></div>
+<div style="width: 292px; box-sizing: border-box; padding: 16px 18px 18px; border-radius: 30px; background: #ffe9df; color: #5a2440; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<h1 style="margin: 0; font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: 24px; line-height: 1.1">{{ signLabel }}</h1>
+<div role="timer" aria-label="{{ clockLabel }}" style="display: flex; font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: 68px; line-height: 1"><sc-for list="{{ digits }}" as="g" hint-placeholder-count="5"><span aria-hidden="true" style="width: {{ g.w }}; text-align: center">{{ g.c }}</span></sc-for></div>
+<div style="display: flex; gap: 8px; width: 100%"><button type="button" onClick="{{ toggle }}" style="flex: 1; height: 46px; padding: 0; border: 0; border-radius: 23px; background: #f9cdbd; color: #5a2440; font-weight: 800">{{ signToggle }}</button><button type="button" onClick="{{ backToDesk }}" style="flex: 1; height: 46px; padding: 0; border: 0; border-radius: 23px; background: #f08a70; color: #3a1226; font-weight: 800">Back to work</button></div>
+</div>
+</section>
+</sc-if>
+
+<div style="position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px">
+<sc-if value="{{ atDesk }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Timer" style="display: flex; flex-direction: column; gap: 10px; padding: 0 8px 4px">
+<div style="display: flex; align-items: center; gap: 14px">
+<h1 style="margin: 0; font-size: 20px; font-weight: 800">{{ phaseLabel }}</h1>
+<div aria-hidden="true" style="display: flex; gap: 6px"><sc-for list="{{ dots }}" as="d" hint-placeholder-count="4"><span style="width: 11px; height: 11px; border-radius: 50%; box-sizing: border-box; border: 2px solid #ffd27a; background: {{ d.bg }}"></span></sc-for></div>
+</div>
+<sc-if value="{{ nextTask }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ openTodo }}" style="align-self: flex-start; max-width: min(520px, 80vw); height: 38px; padding: 0 16px 0 12px; border: 0; border-radius: 12px 19px 19px 12px; background: #fbf3df; color: #3a2a26; display: flex; align-items: center; gap: 8px; font-weight: 700; box-shadow: 0 3px 12px rgba(14,16,26,.3)"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="#c9493f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l1-4 8-8 3 3-8 8z M10.5 4.5l3 3"></path></svg><span style="font-weight: 800; color: #7d4b2d">Up next</span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ nextTask }}</span></button></sc-if>
+<div role="timer" aria-label="{{ clockLabel }}" style="display: flex; font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: clamp(84px, 10vw, 148px); line-height: 1; text-shadow: 0 4px 22px rgba(14,16,26,.55)"><sc-for list="{{ digits }}" as="g" hint-placeholder-count="5"><span aria-hidden="true" style="width: {{ g.w }}; text-align: center">{{ g.c }}</span></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<button type="button" onClick="{{ toggle }}" style="height: 56px; min-width: 132px; padding: 0 26px; border: 0; border-radius: 28px; background: #ffd27a; color: #2a2030; font-size: 19px; font-weight: 800">{{ toggleLabel }}</button>
+<button type="button" onClick="{{ skip }}" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: #1b2432; color: #fff6e4; font-weight: 700">{{ skipLabel }}</button>
+<button type="button" onClick="{{ reset }}" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: #1b2432; color: #fff6e4; font-weight: 700">Start over</button>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ onBreak }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Who is here" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px 12px 22px; border-radius: 34px; background: #ffe9df; color: #5a2440">
+<span style="font-weight: 800">{{ breakNote }}</span>
+<sc-if value="{{ hasMates }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ mates }}" as="p" hint-placeholder-count="2"><span style="display: flex; align-items: center; gap: 8px; font-weight: 700"><span style="width: 48px; height: 48px; border-radius: 24px; overflow: hidden; background: #f9cdbd"><sc-if value="{{ p.face }}" hint-placeholder-val="{{ false }}"><img src="{{ p.face }}" alt="" style="width: 54px; height: 54px; margin: -3px; display: block"></sc-if></span>{{ p.name }}</span></sc-for>
+<span role="group" aria-label="Say hello" style="display: flex; gap: 6px"><sc-for list="{{ cheers }}" as="c" hint-placeholder-count="3"><button type="button" onClick="{{ c.send }}" style="height: 46px; padding: 0 17px; border: 0; border-radius: 23px; background: #5a2440; color: #fff6e4; font-weight: 800">{{ c.label }}</button></sc-for></span>
+</sc-if>
+</section>
+</sc-if>
+
+<div style="width: 372px; max-width: 100%; margin-left: auto; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ panelOpen }}" hint-placeholder-val="{{ false }}">
+<aside aria-label="{{ panelTitle }}" style="box-sizing: border-box; max-height: {{ asideMax }}; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a5d78 transparent; padding: 18px 20px 20px; border-radius: 26px; background: {{ asideBg }}; color: {{ asideInk }}; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ isTodo }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="height: 14px; margin: -8px 6px -6px; background: radial-gradient(ellipse 6px 7px at 50% 50%, #6b5646 0 5px, transparent 6px) 0 0 / 30px 14px repeat-x"></div></sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h2 style="margin: 0; font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: 23px">{{ panelTitle }}</h2>
+<button type="button" onClick="{{ closePanel }}" aria-label="Close panel" style="width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 22px; background: {{ closeBg }}; color: {{ closeInk }}; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"></path></svg></button>
+</div>
+
+<sc-if value="{{ isTimer }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Quick timers" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ presets }}" as="p" hint-placeholder-count="4">
+<button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" aria-label="{{ p.aria }}" style="height: 62px; padding: 0; border: 0; border-radius: 18px; background: {{ p.bg }}; color: {{ p.fg }}; font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: 18px">{{ p.label }}</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ steppers }}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px">
+<label for="{{ s.id }}" style="flex: 1; font-weight: 700">{{ s.label }}<span style="display: block; font-size: 14px; font-weight: 600; color: #b9cbe0">{{ s.unit }}</span></label>
+<button type="button" onClick="{{ s.less }}" aria-label="{{ s.lessLabel }}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #2c3a4f; color: #fff6e4; font-size: 22px; font-weight: 700; line-height: 1">−</button>
+<input id="{{ s.id }}" type="number" inputmode="numeric" min="{{ s.min }}" max="{{ s.max }}" value="{{ s.value }}" onChange="{{ s.type }}" onBlur="{{ s.done }}" style="width: 52px; height: 44px; box-sizing: border-box; padding: 0; border: 0; border-radius: 14px; background: #111926; color: #fff6e4; text-align: center; font-size: 18px; font-weight: 800">
+<button type="button" onClick="{{ s.more }}" aria-label="{{ s.moreLabel }}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #2c3a4f; color: #fff6e4; font-size: 22px; font-weight: 700; line-height: 1">+</button>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700"><input type="checkbox" checked="{{ auto }}" onChange="{{ setAuto }}" style="width: 22px; height: 22px; accent-color: #ffd27a">Roll into the next timer by itself</label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700"><input type="checkbox" checked="{{ chime }}" onChange="{{ setChime }}" style="width: 22px; height: 22px; accent-color: #ffd27a">Chime when time is up</label>
+</div>
+</sc-if>
+
+<sc-if value="{{ isCharacter }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 700">Name<input type="text" maxlength="14" value="{{ meName }}" onChange="{{ setName }}" placeholder="You" style="height: 46px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: 16px; background: #111926; color: #fff6e4; font-weight: 700"></label>
+<div role="group" aria-label="Animal" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ animals }}" as="a" hint-placeholder-count="8">
+<button type="button" onClick="{{ a.pick }}" aria-pressed="{{ a.on }}" style="height: 84px; padding: 0 0 5px; border: 0; border-radius: 18px; background: {{ a.bg }}; color: {{ a.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 14px; font-weight: 700"><sc-if value="{{ a.face }}" hint-placeholder-val="{{ false }}"><img src="{{ a.face }}" alt="" style="width: 64px; height: 64px; display: block"></sc-if>{{ a.label }}</button>
+</sc-for>
+</div>
+<div role="group" aria-label="Fur colour" style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 700">Fur</span><div style="display: flex; justify-content: space-between"><sc-for list="{{ furs }}" as="c" hint-placeholder-count="7"><button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" aria-label="{{ c.label }}" style="width: 44px; height: 44px; border: 4px solid {{ c.ring }}; border-radius: 22px; background: {{ c.hex }}; background-clip: padding-box"></button></sc-for></div></div>
+<div role="group" aria-label="Sweater colour" style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 700">Sweater</span><div style="display: flex; justify-content: space-between"><sc-for list="{{ knits }}" as="c" hint-placeholder-count="7"><button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" aria-label="{{ c.label }}" style="width: 44px; height: 44px; border: 4px solid {{ c.ring }}; border-radius: 22px; background: {{ c.hex }}; background-clip: padding-box"></button></sc-for></div></div>
+<div role="group" aria-label="Wearing" style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 700">Wearing</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ extras }}" as="x" hint-placeholder-count="7"><button type="button" onClick="{{ x.pick }}" aria-pressed="{{ x.on }}" style="height: 44px; padding: 0 11px; border: 0; border-radius: 22px; background: {{ x.bg }}; color: {{ x.fg }}; font-weight: 700">{{ x.label }}</button></sc-for></div></div>
+</sc-if>
+
+<sc-if value="{{ isMusic }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Jazz" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ tunes }}" as="t" hint-placeholder-count="3">
+<button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="min-height: 60px; padding: 8px 18px; border: 0; border-radius: 18px; background: {{ t.bg }}; color: {{ t.fg }}; text-align: left; font-weight: 800; font-size: 17px">{{ t.label }}<span style="display: block; font-size: 14px; font-weight: 600">{{ t.about }}</span></button>
+</sc-for>
+</div>
+<label style="display: flex; align-items: center; gap: 12px; font-weight: 700">Volume<input type="range" min="0" max="100" value="{{ vol }}" onChange="{{ setVol }}" aria-label="Music volume" style="flex: 1; height: 44px; margin: 0; accent-color: #ffd27a"></label>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 700">Your Spotify playlist<input type="url" value="{{ link }}" onChange="{{ setLink }}" placeholder="Paste a Spotify link" style="height: 46px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: 16px; background: #111926; color: #fff6e4; font-weight: 600"></label>
+<sc-if value="{{ linkBad }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; font-weight: 600; color: #ffb9a3">That isn't a Spotify link. In Spotify, choose Share, then Copy link.</p></sc-if>
+<a href="{{ spotifyHref }}" target="_blank" rel="noopener" onClick="{{ openSpotify }}" style="height: 50px; border-radius: 25px; background: #fff6e4; color: #1b2432; display: grid; place-items: center; font-weight: 800; text-decoration: none">{{ spotifyLabel }}</a>
+<p style="margin: 0; font-size: 15px; font-weight: 600; color: #b9cbe0">Opens in a new tab, and the built-in jazz pauses.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTodo }}" hint-placeholder-val="{{ false }}">
+<form onSubmit="{{ addTodo }}" style="display: flex; gap: 8px">
+<input type="text" maxlength="80" value="{{ todoDraft }}" onChange="{{ typeTodo }}" placeholder="Add a task" aria-label="New task" style="flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 16px; border: 2px dashed #d6bf9a; border-radius: 16px; background: #fffaf0; color: #3a2a26; font-weight: 700">
+<button type="submit" aria-label="Add task" style="width: 46px; height: 46px; flex: none; padding: 0; border: 0; border-radius: 23px; background: #e0a64a; color: #3a2a26; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M9 3v12M3 9h12"></path></svg></button>
+</form>
+<sc-if value="{{ noTodos }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 16px; font-weight: 700; color: #8a6f58">Nothing on the list yet. What's first?</p></sc-if>
+<ul aria-label="Tasks" style="margin: 0; padding: 0; list-style: none; background-image: linear-gradient(to right, transparent 39px, rgba(201,73,63,.4) 39px 41px, transparent 41px), repeating-linear-gradient(to bottom, transparent 0 47px, #cdd9e4 47px 48px)">
+<sc-for list="{{ todos }}" as="t" hint-placeholder-count="3">
+<li style="display: flex; align-items: flex-start; gap: 18px">
+<button type="button" role="checkbox" aria-checked="{{ t.done }}" aria-label="{{ t.text }}" onClick="{{ t.toggle }}" style="flex: none; width: 28px; height: 28px; margin-top: 9px; padding: 0; box-sizing: border-box; border: 2.5px solid #7d4b2d; border-radius: 9px; background: {{ t.box }}; color: #fffaf0; display: grid; place-items: center"><sc-if value="{{ t.done }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"></path></svg></sc-if></button>
+<span style="flex: 1; min-width: 0; line-height: 48px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; color: {{ t.ink }}; text-decoration: {{ t.strike }}; text-decoration-color: #c9493f; text-decoration-thickness: 2.5px">{{ t.text }}</span>
+<button type="button" onClick="{{ t.remove }}" aria-label="{{ t.removeLabel }}" style="flex: none; width: 36px; height: 36px; margin-top: 6px; padding: 0; border: 0; border-radius: 18px; background: transparent; color: #a08770; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 2l8 8M10 2L2 10"></path></svg></button>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{ hasTodos }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px"><span style="font-weight: 700; color: #8a6f58">{{ todoCount }}</span><sc-if value="{{ hasDone }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ clearDone }}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: #efe2c6; color: #5a4030; font-weight: 800">Clear crossed off</button></sc-if></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ isPeople }}" hint-placeholder-val="{{ false }}">
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="5">
+<li style="display: flex; align-items: center; gap: 12px; min-height: 56px"><span style="width: 54px; height: 54px; flex: none; border-radius: 27px; overflow: hidden; background: #2c3a4f"><sc-if value="{{ p.face }}" hint-placeholder-val="{{ false }}"><img src="{{ p.face }}" alt="" style="width: 60px; height: 60px; margin: -3px; display: block"></sc-if></span><span style="flex: 1; min-width: 0; font-weight: 800">{{ p.name }}<span style="display: block; font-size: 15px; font-weight: 600; color: #b9cbe0">{{ p.doing }}</span></span></li>
+</sc-for>
+</ul>
+<div role="group" aria-label="Say something without talking" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ cheers }}" as="c" hint-placeholder-count="3"><button type="button" onClick="{{ c.send }}" style="height: 48px; padding: 0; border: 0; border-radius: 24px; background: #ffd27a; color: #2a2030; font-weight: 800">{{ c.label }}</button></sc-for>
+</div>
+<p style="margin: 0; font-size: 15px; font-weight: 600; color: #b9cbe0">These four are sample study friends, on short breaks so you can watch them come and go. Real people take their seats when the site goes live.</p>
+</sc-if>
+</aside>
+</sc-if>
+
+<sc-if value="{{ showNotebook }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ openTodo }}" aria-label="{{ notebookLabel }}" style="align-self: flex-end; position: relative; height: 58px; padding: 0 16px 0 36px; border: 0; border-radius: 5px 14px 14px 5px; background-color: #fbf3df; background-image: linear-gradient(to right, transparent 26px, rgba(201,73,63,.45) 26px 28px, transparent 28px), repeating-linear-gradient(to bottom, transparent 0 13px, rgba(120,150,190,.4) 13px 14px); color: #3a2a26; display: flex; align-items: center; gap: 10px; transform: rotate(-2.5deg); box-shadow: inset 7px 0 0 #b5574a, 0 5px 16px rgba(14,16,26,.38); font-family: DynaPuff, 'Trebuchet MS', sans-serif; font-weight: 600; font-size: 19px"><span aria-hidden="true" style="position: absolute; left: 9px; top: 5px; bottom: 5px; width: 9px; background: radial-gradient(circle, #5a4636 0 2.6px, transparent 3.2px) 0 0 / 9px 10px repeat-y"></span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="#c9493f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l1-4 8-8 3 3-8 8z M10.5 4.5l3 3"></path></svg>To-do<sc-if value="{{ todoLeft }}" hint-placeholder-val="{{ false }}"><span style="min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; background: #e0a64a; color: #3a2a26; display: grid; place-items: center; font-family: Nunito, 'Trebuchet MS', sans-serif; font-size: 15px; font-weight: 800">{{ todoLeft }}</span></sc-if></button>
+</sc-if>
+<sc-if value="{{ bigPlayer }}" hint-placeholder-val="{{ true }}"><div ref="{{ playerSlot }}" style="min-height: 250px"></div></sc-if>
+<sc-if value="{{ smallPlayer }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Music" style="box-sizing: border-box; padding: 12px 14px; border-radius: 30px; background: {{ hull }}; display: flex; align-items: center; gap: 12px">
+<button type="button" onClick="{{ playMusic }}" aria-label="{{ playLabel }}" style="width: 52px; height: 52px; flex: none; border: 0; border-radius: 26px; background: {{ accent }}; color: {{ accentInk }}; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="{{ playIcon }}"></path></svg></button>
+<button type="button" onClick="{{ openMusic }}" style="flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: {{ ink }}; text-align: left; font-weight: 800; line-height: 1.25">{{ tuneName }}<span style="display: block; font-size: 14px; font-weight: 600; color: {{ sub }}">Jazz and Spotify</span></button>
+<input type="range" min="0" max="100" value="{{ vol }}" onChange="{{ setVol }}" aria-label="Music volume" style="width: 104px; height: 44px; margin: 0; accent-color: {{ accent }}">
+</section>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startPhase":{"editor":"enum","default":"focus","options":["focus","short"],"section":"Opens on"},"startRoom":{"editor":"enum","default":"library","options":["library","cafe","plants","train","balcony"],"section":"Opens on"},"startMode":{"editor":"enum","default":"solo","options":["solo","crowd","together"],"section":"Opens on"},"startPanel":{"editor":"enum","default":"none","options":["none","timer","character","music","people","todo"],"section":"Opens on"},"startTime":{"editor":"enum","default":"auto","options":["auto","day","night"],"section":"Opens on"},"calm":{"editor":null,"default":false},"$preview":{"width":1440,"height":900}}'>
+const KEY = 'lamplight-v1';
+const SAVED = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+const MODES = [['solo', 'Just me'], ['crowd', 'Quiet crowd'], ['together', 'Together']];
+const ROOMS = [['library', 'Library'], ['cafe', 'Cafe'], ['plants', 'Plant shop'], ['train', 'Train'], ['balcony', 'Balcony']];
+const PRESETS = [[25, 5], [40, 10], [50, 10], [90, 20]];
+const TUNES = [['snow', 'Snowed in', 'slow ballad, brushes and keys'], ['tram', 'Last tram home', 'easy swing with a walking bass'], ['bossa', 'Window seat', 'light bossa nova']];
+const ANIMALS = [['cat', 'Cat', '#f0b878'], ['bear', 'Bear', '#a87552'], ['bunny', 'Bunny', '#f4ead8'], ['frog', 'Frog', '#8fb56a'], ['fox', 'Fox', '#d9804a'], ['duck', 'Duck', '#f6d36b'], ['axolotl', 'Axolotl', '#f3b3b8'], ['sheep', 'Sheep', '#8d7468']];
+const FURS = [['#f0b878', 'Honey'], ['#d9804a', 'Copper'], ['#a87552', 'Cocoa'], ['#f4ead8', 'Oat'], ['#8fb56a', 'Moss'], ['#f3b3b8', 'Blush'], ['#8c98ad', 'Slate']];
+const KNITS = [['#b5574a', 'Brick'], ['#e8b25e', 'Mustard'], ['#4f7a86', 'Teal'], ['#6d8f7c', 'Sage'], ['#8b5f79', 'Plum'], ['#39506e', 'Navy'], ['#f1e2c8', 'Cream']];
+const EXTRAS = [['headphones', 'Headphones'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['glasses', 'Glasses'], ['scarf', 'Scarf'], ['bow', 'Bow'], ['none', 'Nothing']];
+const FRIENDS = [
+{ name: 'Juniper', kind: 'fox', fur: '#d9804a', knit: '#4f7a86', extra: 'glasses', act: 'type', doing: 'Thesis, chapter two' },
+{ name: 'Pip', kind: 'frog', fur: '#8fb56a', knit: '#e8b25e', extra: 'beanie', trim: '#b5574a', act: 'read', doing: 'Reading for history' },
+{ name: 'Miso', kind: 'bunny', fur: '#f4ead8', knit: '#8b5f79', extra: 'none', act: 'type', doing: 'Spanish verbs' },
+{ name: 'Olive', kind: 'axolotl', fur: '#f3b3b8', knit: '#39506e', extra: 'headphones', act: 'write', doing: 'Chem flashcards' }];
+const pick = (l) => l[Math.floor(Math.random() * l.length)];
+const strangers = () => { const kinds = ANIMALS.map((a) => a[0]).sort(() => Math.random() - 0.5), eared = ['bear', 'fox', 'bunny', 'cat']; return Array.from({ length: 8 }, (_, i) => { const kind = i === 4 || i === 5 ? pick(eared) : kinds[i], base = ANIMALS.find((a) => a[0] === kind)[2]; return { kind, fur: Math.random() < 0.6 ? base : pick(FURS)[0], knit: pick(KNITS)[0], extra: pick(EXTRAS)[0], seed: i + 2 + Math.floor(Math.random() * 90) * 10, act: pick(['write', 'type', 'read', 'type']) }; }); };
+const TITLES = { timer: 'Timer', character: 'My character', music: 'Music', people: 'At the table', todo: 'To-do' };
+const SKEY = 'lamplight-stats';
+const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const TRACK_LEN = [252, 198, 226];
+const PLAYER = { desk: { bg: '#1b2432', ink: '#fff6e4', sub: '#b9cbe0', line: '#2c3a4f', hover: '#2c3a4f', accentInk: '#2a2030', label: '#fbf3df', labelInk: '#3a2a26' }, cafe: { bg: '#ffe9df', ink: '#5a2440', sub: '#7d4660', line: '#f9cdbd', hover: '#f9cdbd', accentInk: '#3a1226', label: '#fff6e4', labelInk: '#5a2440' } };
+const SUN = 'M12 4V2M12 22v-2M4 12H2M22 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z', MOON = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
+const LIMITS = { focus: [5, 180, 5], short: [1, 60, 1], long: [5, 90, 5], rounds: [1, 8, 1] };
+
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+const s = SAVED(), p = props || {};
+const cfg = Object.assign({ focus: 50, short: 10, long: 25, rounds: 4, auto: true, chime: true }, s.cfg);
+this.state = { room: p.startRoom || (ROOMS.some((r) => r[0] === s.room) ? s.room : 'library'), mode: p.startMode || (MODES.some((m) => m[0] === s.mode) ? s.mode : 'solo'), panel: p.startPanel && p.startPanel !== 'none' ? p.startPanel : null, cfg, phase: p.startPhase || 'focus', place: p.startPhase === 'short' ? 'lounge' : 'study', veil: false, away: p.startPhase === 'short' ? { Juniper: 1, Olive: 1 } : {}, round: 1, running: false, left: cfg[p.startPhase || 'focus'] * 60, draft: {}, me: Object.assign({ name: '', kind: 'cat', fur: '#f0b878', knit: '#b5574a', extra: 'headphones' }, s.me), tune: s.tune || 'snow', playing: false, vol: s.vol ?? 60, night: p.startTime === 'day' ? false : p.startTime === 'night' ? true : typeof s.night === 'boolean' ? s.night : (new Date().getHours() < 7 || new Date().getHours() >= 19), link: s.link || '', todos: Array.isArray(s.todos) ? s.todos : [], todoDraft: '', faces: {}, myFace: '', failed: false };
+this.crowd = strangers();
+this.stage = (el) => { this.canvas = el; };
+this.playerSlot = (el) => { this.slotEl = el; setTimeout(() => this.mountPlayer()); };
+}
+componentDidMount() {
+this.alive = true; this.was = this.state; this.key = [this.props.startRoom, this.props.startMode, this.props.startPanel].join(); let tries = 0;
+const begin = () => {
+if (!this.alive) return;
+if (!window.THREE || !window.StudyRoom || !this.canvas) { if (tries++ < 120) setTimeout(begin, 100); else this.setState({ failed: true }); return; }
+try {
+const s = this.state;
+this.room = new window.StudyRoom(this.canvas, this.scene());
+this.room.sleepy = !!this.props.calm; this.sync(true);
+this.ro = new ResizeObserver(() => { this.room.size(); this.sync(); }); this.ro.observe(this.canvas); this.portraits();
+} catch (e) { this.setState({ failed: true }); }
+};
+const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 44px Nunito'), document.fonts.load('600 52px DynaPuff')]) : Promise.resolve();
+Promise.race([fonts.catch(() => 0), new Promise((r) => setTimeout(r, 1500))]).then(begin);
+this.iv = setInterval(() => this.tick(), 250); this.onHide = () => this.flushStats(); window.addEventListener('pagehide', this.onHide);
+}
+componentWillUnmount() { this.flushStats(); window.removeEventListener('pagehide', this.onHide); if (this.player) this.player.unmount(); this.alive = false; clearInterval(this.iv); if (this.ro) this.ro.disconnect(); if (this.room) this.room.dispose(); if (this.jazz) this.jazz.close(); }
+componentDidUpdate() {
+const s = this.state, p = this.props, was = this.was || s, key = [p.startRoom, p.startMode, p.startPanel].join();
+if (this.key !== undefined && this.key !== key) { this.key = key; this.setState({ room: p.startRoom || 'library', mode: p.startMode || 'solo', away: {}, panel: p.startPanel && p.startPanel !== 'none' ? p.startPanel : null }); return; }
+this.key = key; this.was = s;
+this.mountPlayer();
+if (['room', 'mode', 'place', 'away', 'panel', 'me', 'phase', 'tune', 'running', 'playing', 'night'].some((k) => was[k] !== s[k])) { this.sync(was.place !== s.place ? 'arrive' : false); if (was.panel !== s.panel || was.me !== s.me || was.place !== s.place || was.mode !== s.mode) this.portraits(); }
+this.go();
+}
+scene() {
+const s = this.state, out = s.place === 'lounge', of = (l, gone) => l.map((f, i) => Object.assign({}, f, { away: gone(f, i) }));
+const people = s.mode === 'together' ? of(FRIENDS, (f) => !!s.away[f.name] !== out) : s.mode === 'crowd' ? (out ? of(this.crowd.slice(2, 7), () => false) : of(this.crowd, (f, i) => !!s.away[i])) : [];
+return { night: s.night, room: out ? 'lounge' : s.room, together: s.mode === 'together', people, me: this.look(s.me) };
+}
+/* your critter walks out of one place, then into the other */
+go() {
+const want = this.state.phase !== 'focus', at = () => this.state.place === 'lounge'; if (this.moving || want === at()) return;
+const move = () => this.setState((s) => { const out = s.phase !== 'focus'; return { place: out ? 'lounge' : 'study', veil: false, panel: s.panel === 'people' && out ? null : s.panel, away: s.mode === 'together' && out && !Object.keys(s.away).length ? { Juniper: 1, Olive: 1 } : s.away }; });
+if (!this.room) { move(); return; }
+this.moving = true; this.room.leave(() => { if (!this.alive) return; this.setState({ veil: true }); setTimeout(() => { if (!this.alive) return; this.moving = false; if ((this.state.phase !== 'focus') === at()) { this.setState({ veil: false }); this.room.arrive(); } else move(); }, 380); });
+}
+/* sample friends and strangers stretch their legs now and then */
+wander() {
+const s = this.state, now = Date.now(); if (s.mode === 'solo' || this.moving || !this.room) return; if (this.wm !== s.mode) { this.wm = s.mode; this.next = now + 6000; this.since = {}; return; } if (now < this.next) return;
+const names = s.mode === 'together' ? FRIENDS.map((f) => f.name) : this.crowd.map((_, i) => i), away = Object.assign({}, s.away), gone = names.filter((n) => away[n]), calm = s.mode === 'crowd' ? 3 : 1; this.next = now + 11000 * calm;
+const back = gone.find((n) => now - (this.since[n] || 0) > 20000 * calm); if (back !== undefined && (gone.length > 1 || s.place !== 'lounge')) delete away[back]; else if (gone.length < 2) { const n = pick(names.filter((x) => !away[x])); away[n] = 1; this.since[n] = now; } else return;
+this.setState({ away });
+}
+look(m) { return { name: m.name || 'You', kind: m.kind, fur: m.fur, knit: m.knit, extra: m.extra, trim: m.knit === '#e8b25e' ? '#4f7a86' : '#ffd27a' }; }
+sync(now) {
+if (!this.room) return; const s = this.state, wide = (this.canvas.clientWidth || 0) > 900;
+this.room.set(Object.assign(this.scene(), { arrive: now === 'arrive', bpm: { snow: 70, tram: 104, bossa: 118 }[s.tune], shift: s.panel && wide ? 180 : 0, close: s.panel === 'character' }));
+this.room.sleepy = !!this.props.calm && !s.running && !s.playing;
+if (now === true) { this.room.shift = this.room.shiftTo; this.room.zoom = this.room.zoomTo; this.room.frame(0, 1); }
+}
+portraits() {
+const s = this.state; if (!this.room || (s.panel !== 'character' && s.panel !== 'people' && !(s.place === 'lounge' && s.mode === 'together'))) return; clearTimeout(this.pt);
+this.pt = setTimeout(() => { try {
+if (s.panel === 'character' && !s.faces.cat) { const u = window.StudyRoom.portraits(ANIMALS.map((a) => ({ kind: a[0], fur: a[2], knit: '#4f7a86' }))), f = {}; ANIMALS.forEach((a, i) => { f[a[0]] = u[i]; }); this.setState((q) => ({ faces: Object.assign({}, q.faces, f) })); }
+if (s.panel !== 'character' || s.place === 'lounge') { const u = window.StudyRoom.portraits([this.look(this.state.me)].concat(FRIENDS)), f = {}; FRIENDS.forEach((a, i) => { f[a.name] = u[i + 1]; }); this.setState((q) => ({ myFace: u[0], faces: Object.assign({}, q.faces, f) })); }
+} catch (e) {} }, 60);
+}
+save(o) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(SAVED(), o))); } catch (e) {} }
+audio() { if (!this.jazz && window.StudyJazz) { try { this.jazz = new window.StudyJazz(); this.jazz.vol = this.state.vol / 100; } catch (e) {} } return this.jazz; }
+full(phase, cfg) { return (cfg || this.state.cfg)[phase] * 60; }
+/* focus time per day, for stats.html: { 'YYYY-MM-DD': { s: seconds, r: rounds } } */
+flushStats(round) {
+const sec = Math.round((this.focusMs || 0) / 1000); if (!sec && !round) return; this.focusMs = 0;
+try { const all = JSON.parse(localStorage.getItem(SKEY)) || {}, k = dayKey(new Date()), d = all[k] || { s: 0, r: 0 }; d.s += sec; d.r += round ? 1 : 0; all[k] = d; localStorage.setItem(SKEY, JSON.stringify(all)); } catch (e) {}
+}
+tick() { this.wander(); const s = this.state, now = Date.now(), dt = this.lastT ? now - this.lastT : 0; this.lastT = now; if (s.running && s.phase === 'focus' && dt > 0 && dt < 5000) { this.focusMs = (this.focusMs || 0) + dt; if (this.focusMs >= 15000) this.flushStats(); } if (!s.running) return; const left = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000)); if (left <= 0) this.advance(true); else if (left !== s.left) this.setState({ left }); }
+advance(rang) {
+const s = this.state, c = s.cfg; let phase = 'focus', round = s.round;
+if (s.phase === 'focus') phase = s.round >= c.rounds ? 'long' : 'short'; else round = s.phase === 'long' ? 1 : s.round + 1;
+const left = this.full(phase), running = rang ? c.auto : s.running; this.endAt = Date.now() + left * 1000;
+this.flushStats(rang && s.phase === 'focus'); if (rang && c.chime && this.jazz) this.jazz.chime(phase === 'focus'); this.setState({ phase, round, left, running });
+}
+setCfg(ch) {
+this.setState((s) => { const cfg = Object.assign({}, s.cfg, ch), was = s.cfg[s.phase] * 60, now = cfg[s.phase] * 60, out = { cfg, round: Math.min(s.round, cfg.rounds) }; if (was !== now) { out.left = Math.max(60, now - (was - s.left)); this.endAt = Date.now() + out.left * 1000; } this.save({ cfg }); return out; });
+}
+loadWidgets() {
+if (this.widgetsLoading) return; this.widgetsLoading = true;
+const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = './assets/widgets/widgets.css'; document.head.appendChild(css);
+const js = document.createElement('script'); js.src = './assets/widgets/widgets.js'; js.onload = () => this.mountPlayer(); document.head.appendChild(js);
+}
+playerProps() {
+const s = this.state, out = s.place === 'lounge', i = Math.max(0, TUNES.findIndex((t) => t[0] === s.tune));
+return { tracks: TUNES.map(([, label, about], k) => ({ title: label, artist: 'Lamplight Trio, ' + about, duration: TRACK_LEN[k], artwork: k })), trackIndex: i, defaultTrack: i, playing: s.playing, autoPlay: false, accent: out ? '#f08a70' : '#ffd27a', colors: out ? PLAYER.cafe : PLAYER.desk, className: 'max-w-none',
+  onPlayingChange: (on) => { if (on) this.playTune(this.state.tune); else { if (this.jazz) this.jazz.stop(); this.setState({ playing: false }); } },
+  onTrackChange: (k) => { const id = TUNES[k][0]; if (id === this.state.tune) return; if (this.state.playing) this.playTune(id); else { this.setState({ tune: id }); this.save({ tune: id }); } } };
+}
+mountPlayer() {
+const el = this.alive ? this.slotEl : null;
+if (this.player && this.playerEl !== el) { this.player.unmount(); this.player = null; this.playerEl = null; }
+if (!el) return; if (!window.LamplightWidgets) { this.loadWidgets(); return; }
+if (this.player) this.player.update(this.playerProps()); else { this.player = window.LamplightWidgets.mount(el, 'NowPlaying', this.playerProps()); this.playerEl = el; }
+}
+setTodos(fn) { this.setState((s) => { const todos = fn(s.todos); this.save({ todos }); return { todos }; }); }
+setMe(ch) { this.setState((s) => { const me = Object.assign({}, s.me, ch); this.save({ me }); return { me }; }); }
+playTune(id) { const j = this.audio(); if (!j) return; j.play(id); this.setState({ tune: id, playing: true }); this.save({ tune: id }); }
+renderVals() {
+const s = this.state, out = s.place === 'lounge', on = out ? '#f08a70' : '#ffd27a', dark = out ? '#3a1226' : '#2a2030', paper = '#fff6e4', ink = out ? '#5a2440' : paper, hull = out ? '#ffe9df' : '#1b2432', pill = (o) => ({ on: o, bg: o ? on : 'transparent', fg: o ? dark : ink }), tile = (o) => ({ on: o, bg: o ? '#ffd27a' : '#2c3a4f', fg: o ? '#2a2030' : paper });
+const open = (id) => () => this.setState((q) => ({ panel: q.panel === id ? null : id }));
+const mm = Math.floor(s.left / 60), ss = String(s.left % 60).padStart(2, '0'), time = String(mm).padStart(2, '0') + ':' + ss;
+const brk = s.phase !== 'focus', names = { focus: 'Focus, round ' + s.round + ' of ' + s.cfg.rounds, short: 'Short break', long: 'Long break' };
+const good = /^https:\/\/(open\.spotify\.com|spotify\.link)\/\S+/.test(s.link.trim()), roomName = ROOMS.find((r) => r[0] === s.room)[1].toLowerCase(), tune = TUNES.find((t) => t[0] === s.tune);
+const todoLeft = s.todos.filter((t) => !t.done).length, todoDone = s.todos.length - todoLeft, paperOn = s.panel === 'todo';
+const rows = [['focus', 'Focus', 'minutes'], ['short', 'Short break', 'minutes'], ['long', 'Long break', 'minutes'], ['rounds', 'Focus rounds', 'before the long break']];
+return {
+stage: this.stage, playerSlot: this.playerSlot, failed: s.failed, onPoint: (e) => { if (!this.room) return; const r = this.canvas.getBoundingClientRect(); this.room.point(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1); },
+sceneLabel: out && !s.failed ? 'A lively break cafe with a game table, an arcade cabinet and a sofa. Your ' + s.me.kind + ' is taking a break' : s.failed ? 'The 3D room could not load in this browser' : (s.night ? 'Night. ' : 'Daytime. ') + (s.room === 'train' ? 'A train study carriage, with hills and cottages rolling past the windows, and your ' : s.room === 'balcony' ? 'A cafe balcony over a city street, with people and cars going by below, and your ' : 'A cosy ' + roomName + ' with your ') + s.me.kind + ' studying at a table',
+hull, ink, brandInk: out ? '#5a2440' : '#ffd27a', accent: on, accentInk: dark, sub: out ? '#7d4660' : '#b9cbe0', atDesk: !out, onBreak: out, veil: s.veil ? 1 : 0, modes: MODES.map(([id, label]) => ({ label, ...pill(s.mode === id), pick: () => { this.save({ mode: id }); this.setState((q) => ({ mode: id, away: {}, panel: id === 'together' ? 'people' : q.panel === 'people' ? null : q.panel })); } })),
+rooms: ROOMS.map(([id, label]) => ({ label, ...pill(s.room === id), pick: () => { this.save({ room: id }); this.setState({ room: id, away: {} }); } })),
+tabs: [['timer', 'Timer'], ['character', 'My character'], ['music', 'Music']].concat(s.mode === 'together' && !out ? [['people', 'At the table']] : []).map(([id, label]) => ({ label, ...pill(s.panel === id), pick: open(id) })),
+phaseLabel: names[s.phase], dots: Array.from({ length: s.cfg.rounds }, (_, i) => ({ bg: i < s.round - (brk ? 0 : 1) ? on : 'transparent' })),
+digits: time.split('').map((c) => ({ c, w: c === ':' ? '.36em' : '.68em' })), clockLabel: mm + ' minutes ' + (s.left % 60) + ' seconds left',
+backToDesk: () => this.advance(false), toggleLabel: s.running ? 'Pause' : s.left === this.full(s.phase) ? 'Start' : 'Resume', skipLabel: brk ? 'Back to work' : 'Take a break',
+toggle: () => { this.audio(); if (s.running) { this.flushStats(); this.setState({ running: false }); } else { this.endAt = Date.now() + s.left * 1000; this.setState({ running: true }); } }, skip: () => this.advance(false),
+reset: () => this.setState({ phase: 'focus', round: 1, running: false, left: this.full('focus') }),
+panelOpen: !!s.panel, panelTitle: TITLES[s.panel] || '', closePanel: () => this.setState({ panel: null }), isTimer: s.panel === 'timer', isCharacter: s.panel === 'character', isMusic: s.panel === 'music', isPeople: s.panel === 'people', isTodo: paperOn,
+bigPlayer: !s.panel || s.panel === 'music', smallPlayer: !!s.panel && s.panel !== 'music', showNotebook: !paperOn, todoLeft: todoLeft ? String(todoLeft) : '', notebookLabel: 'To-do list' + (todoLeft ? ', ' + todoLeft + ' left' : ''),
+asideMax: 'max(300px, calc(100vh - ' + (208 + (!s.panel || s.panel === 'music' ? 196 : 0) + (paperOn ? 0 : 70)) + 'px))',
+toggleNight: () => { const night = !this.state.night; this.setState({ night }); this.save({ night }); }, nightLabel: s.night ? 'Switch to daytime' : 'Switch to night-time', nightIcon: s.night ? MOON : SUN,
+asideBg: paperOn ? '#fbf3df' : '#1b2432', asideInk: paperOn ? '#3a2a26' : paper, closeBg: paperOn ? '#efe2c6' : '#2c3a4f', closeInk: paperOn ? '#5a4030' : paper,
+todoDraft: s.todoDraft, typeTodo: (e) => this.setState({ todoDraft: e.target.value }), openTodo: () => this.setState({ panel: 'todo' }),
+addTodo: (e) => { e.preventDefault(); const text = this.state.todoDraft.trim(); if (!text) return; this.setState({ todoDraft: '' }); this.setTodos((l) => l.concat({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, done: false }).slice(-40)); },
+todos: s.todos.map((t) => ({ text: t.text, done: t.done, box: t.done ? '#6d8f7c' : '#fffaf0', ink: t.done ? '#a8957f' : '#3a2a26', strike: t.done ? 'line-through' : 'none', removeLabel: 'Remove: ' + t.text,
+  toggle: () => { if (!t.done && this.room) this.room.emote('cheer'); this.setTodos((l) => l.map((x) => (x.id === t.id ? Object.assign({}, x, { done: !x.done }) : x))); },
+  remove: () => this.setTodos((l) => l.filter((x) => x.id !== t.id)) })),
+noTodos: !s.todos.length, hasTodos: !!s.todos.length, hasDone: todoDone > 0, todoCount: todoDone + ' of ' + s.todos.length + ' crossed off', clearDone: () => this.setTodos((l) => l.filter((x) => !x.done)),
+nextTask: (s.todos.find((t) => !t.done) || {}).text || '',
+presets: PRESETS.map(([f, b]) => ({ label: f + ' / ' + b, aria: f + ' minutes focus, ' + b + ' minutes break', ...tile(s.cfg.focus === f && s.cfg.short === b), pick: () => this.setCfg({ focus: f, short: b }) })),
+steppers: rows.map(([k, label, unit]) => { const [min, max, step] = LIMITS[k], v = s.cfg[k], fit = (n) => Math.max(min, Math.min(max, n)); return { id: 'set-' + k, label, unit, min, max, value: s.draft[k] ?? String(v), lessLabel: 'Less: ' + label, moreLabel: 'More: ' + label, less: () => this.setCfg({ [k]: fit(Math.ceil(v / step) * step - step) }), more: () => this.setCfg({ [k]: fit(Math.floor(v / step) * step + step) }), type: (e) => { const t = e.target.value, n = parseInt(t, 10); this.setState({ draft: { [k]: t } }); if (n >= min && n <= max) this.setCfg({ [k]: n }); }, done: () => { const n = parseInt(s.draft[k], 10); this.setState({ draft: {} }); if (n) this.setCfg({ [k]: fit(n) }); } }; }),
+auto: s.cfg.auto, chime: s.cfg.chime, setAuto: (e) => this.setCfg({ auto: e.target.checked }), setChime: (e) => this.setCfg({ chime: e.target.checked }),
+meName: s.me.name, setName: (e) => this.setMe({ name: e.target.value.slice(0, 14) }),
+animals: ANIMALS.map(([id, label, fur]) => ({ label, face: s.faces[id] || '', ...tile(s.me.kind === id), pick: () => this.setMe({ kind: id, fur }) })),
+furs: FURS.map(([hex, label]) => ({ hex, label, on: s.me.fur === hex, ring: s.me.fur === hex ? on : 'transparent', pick: () => this.setMe({ fur: hex }) })), knits: KNITS.map(([hex, label]) => ({ hex, label, on: s.me.knit === hex, ring: s.me.knit === hex ? on : 'transparent', pick: () => this.setMe({ knit: hex }) })),
+extras: EXTRAS.map(([id, label]) => ({ label, ...tile(s.me.extra === id), pick: () => this.setMe({ extra: id }) })),
+tunes: TUNES.map(([id, label, about]) => ({ label, about, ...tile(s.tune === id), pick: () => this.playTune(id) })), tuneName: tune[1], openMusic: open('music'), playLabel: s.playing ? 'Pause jazz' : 'Play jazz', playIcon: s.playing ? 'M6 4v14M16 4v14' : 'M6 3.5l11.5 7.5L6 18.5z',
+playMusic: () => { if (s.playing) { this.jazz.stop(); this.setState({ playing: false }); } else this.playTune(s.tune); }, vol: s.vol, setVol: (e) => { const vol = +e.target.value; this.setState({ vol }); this.save({ vol }); if (this.jazz) this.jazz.volume(vol / 100); },
+link: s.link, linkBad: !!s.link.trim() && !good, setLink: (e) => { this.setState({ link: e.target.value }); this.save({ link: e.target.value }); }, spotifyHref: good ? s.link.trim() : 'https://open.spotify.com/search/study%20jazz', spotifyLabel: good ? 'Open my playlist' : 'Find study jazz on Spotify', openSpotify: () => { if (this.jazz) this.jazz.stop(); this.setState({ playing: false }); },
+people: [{ name: s.me.name || 'You', face: s.myFace, doing: brk ? 'On a break' : s.running ? 'Focusing' : 'Getting settled' }].concat(FRIENDS.map((f) => ({ name: f.name, face: s.faces[f.name] || '', doing: s.away[f.name] ? 'On a break in the cafe' : f.doing }))), hasMates: s.mode === 'together', mates: FRIENDS.filter((f) => s.away[f.name]).map((f) => ({ name: f.name, face: s.faces[f.name] || '' })), breakNote: s.mode === 'solo' ? 'Just you and the barista' : s.mode === 'crowd' ? 'A few others are on a break too' : 'In the cafe now', signLabel: s.phase === 'long' ? 'Long break' : 'Break time', signToggle: s.running ? 'Pause' : s.left === this.full(s.phase) ? 'Start break' : 'Resume',
+cheers: [['wave', 'Wave'], ['cheer', 'Cheer'], ['cocoa', 'Cocoa']].map(([id, label]) => ({ label, send: () => this.room && this.room.emote(id) }))
+};
+}
+}
+</script>
+</body>
+</html>

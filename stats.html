@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lamplight: your focus stats</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<link rel="stylesheet" href="./assets/widgets/widgets.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 70% -10%,#2c3a4f 0,#1b2432 55%,#141b27 100%);color:#fff6e4;font:16px/1.4 Nunito,'Trebuchet MS',sans-serif}
+a{color:#ffd27a}
+button{font:inherit;cursor:pointer}
+button:hover,a.pill:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 20px 56px;display:flex;flex-direction:column;gap:24px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.brand{height:52px;display:flex;align-items:center;padding:0 20px;border-radius:26px;background:#1b2432;font:600 21px DynaPuff,'Trebuchet MS',sans-serif;color:#ffd27a;text-decoration:none}
+.pill{height:52px;display:flex;align-items:center;gap:8px;padding:0 20px;border-radius:26px;background:#1b2432;color:#fff6e4;font-weight:700;text-decoration:none}
+h1{margin:8px 0 0;font:600 40px/1.1 DynaPuff,'Trebuchet MS',sans-serif}
+.lede{margin:6px 0 0;color:#b9cbe0;font-weight:600;font-size:17px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.tile{padding:18px 20px;border-radius:26px;background:#1b2432;display:flex;flex-direction:column;gap:4px}
+.tile span{color:#b9cbe0;font-weight:700;font-size:15px}
+.tile strong{font:600 34px/1.1 DynaPuff,'Trebuchet MS',sans-serif;color:#fff6e4}
+.tile small{color:#b9cbe0;font-weight:600;font-size:14px}
+.tile.lead{background:#ffd27a;color:#2a2030}.tile.lead span,.tile.lead small,.tile.lead strong{color:#2a2030}
+.empty{padding:18px 22px;border-radius:26px;background:#fbf3df;color:#3a2a26;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-weight:700}
+.empty[hidden]{display:none}
+.empty button{height:44px;padding:0 18px;border:0;border-radius:22px;background:#e0a64a;color:#3a2a26;font-weight:800}
+.note{margin:0;color:#b9cbe0;font-weight:600;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="index.html">Lamplight</a>
+    <a class="pill" href="index.html"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3 5 9l6 6"/></svg>Back to my room</a>
+  </header>
+  <div>
+    <h1>Stats</h1>
+    <p class="lede" id="lede">Your focus time, day by day.</p>
+  </div>
+  <section class="tiles" aria-label="Summary" id="tiles"></section>
+  <div class="empty" id="empty" hidden>
+    <span>No focus time yet. Start a focus timer in your room and your days will rise here.</span>
+    <button type="button" id="sample" aria-pressed="false">Preview with sample data</button>
+  </div>
+  <div id="terrain"></div>
+  <p class="note">Drag the terrain to turn it, hover or use the arrow keys to read a day, and switch to Flat for a classic calendar view. Times are kept in this browser only.</p>
+</div>
+
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./assets/widgets/widgets.js"></script>
+<script>
+(function () {
+  const WEEKS = 26, DAY = 86400000;
+  const key = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const fmt = (min) => { min = Math.round(min); if (min < 60) return min + ' min'; const h = Math.floor(min / 60), m = min % 60; return h + 'h' + (m ? ' ' + m + 'm' : ''); };
+  const nice = (d) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const read = () => { try { return JSON.parse(localStorage.getItem('lamplight-stats')) || {}; } catch (e) { return {}; } };
+
+  /* sample data for the preview: busy weekdays, lighter weekends, a few gaps */
+  function sample(today) {
+    const out = {}; let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < WEEKS * 7; i++) { const d = new Date(today.getTime() - i * DAY), wk = d.getDay() % 6 === 0; if (rnd() < (wk ? 0.5 : 0.15)) continue; const min = Math.round((wk ? 40 : 110) * (0.4 + rnd()) * (0.7 + 0.3 * Math.sin(i / 19))); out[key(d)] = { s: min * 60, r: Math.max(1, Math.round(min / 50)) }; }
+    return out;
+  }
+
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  let usingSample = false, widget = null;
+
+  function render() {
+    const days = usingSample ? sample(today) : read();
+    const minutes = (d) => ((days[key(d)] || {}).s || 0) / 60;
+    const series = [];
+    for (let i = WEEKS * 7 - 1; i >= 0; i--) series.push(Math.round(minutes(new Date(today.getTime() - i * DAY))));
+
+    const monday = new Date(today.getTime() - ((today.getDay() + 6) % 7) * DAY);
+    let week = 0; for (let d = monday; d <= today; d = new Date(d.getTime() + DAY)) week += minutes(d);
+    let streak = 0; for (let d = minutes(today) >= 1 ? today : new Date(today.getTime() - DAY); minutes(d) >= 1; d = new Date(d.getTime() - DAY)) streak++;
+    let best = null, total = 0, rounds = 0;
+    Object.keys(days).forEach((k) => { const m = (days[k].s || 0) / 60; total += m; rounds += days[k].r || 0; if (!best || m > best.m) best = { k, m }; });
+    const bestDate = best && new Date(best.k + 'T12:00:00');
+
+    const tiles = [
+      ['lead', 'Today', fmt(minutes(today)), (days[key(today)] || {}).r ? (days[key(today)].r + ' round' + (days[key(today)].r === 1 ? '' : 's') + ' finished') : 'focused so far'],
+      ['', 'This week', fmt(week), 'since Monday'],
+      ['', 'Streak', streak + (streak === 1 ? ' day' : ' days'), streak ? 'in a row, keep it lit' : 'focus today to start one'],
+      ['', 'Best day', best && best.m >= 1 ? fmt(best.m) : '–', best && best.m >= 1 ? nice(bestDate) : 'nothing yet'],
+      ['', 'All time', fmt(total), rounds + ' focus round' + (rounds === 1 ? '' : 's')]
+    ];
+    document.getElementById('tiles').innerHTML = tiles.map(([c, l, v, s]) => '<div class="tile ' + c + '"><span>' + l + '</span><strong>' + v + '</strong><small>' + s + '</small></div>').join('');
+    document.getElementById('lede').textContent = usingSample ? 'Showing sample data, so you can see how it looks.' : 'Your focus time, day by day.';
+    document.getElementById('empty').hidden = total >= 1 && !usingSample;
+    const btn = document.getElementById('sample'); btn.textContent = usingSample ? 'Back to my data' : 'Preview with sample data'; btn.setAttribute('aria-pressed', String(usingSample));
+
+    const props = {
+      data: series, endDate: key(today), title: 'Focus time', className: 'max-w-none',
+      formatCount: (m) => (m ? fmt(m) + ' focused' : 'No focus time'),
+      colors: { bg: '#1b2432', ink: '#fff6e4', text: '#b9cbe0', chip: '#111926', chipOn: '#ffd27a', chipOnInk: '#2a2030', levels: ['#26344a', '#6b5a48', '#a8783f', '#e0a64a', '#ffd27a'], accent: '#f08a70' }
+    };
+    const el = document.getElementById('terrain');
+    if (widget) widget.update(props); else widget = window.LamplightWidgets.mount(el, 'ActivityTerrain', props);
+  }
+
+  document.getElementById('sample').addEventListener('click', () => { usingSample = !usingSample; render(); });
+  window.addEventListener('storage', (e) => { if (e.key === 'lamplight-stats') render(); });
+  render();
+})();
+</script>
+</body></html>

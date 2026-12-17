@@ -1,0 +1,17 @@
+/* Tailwind for the widgets only. Preflight (Tailwind's page-wide reset) is left out
+   so it can't restyle the rest of Lamplight; .lamplight-widget gets a small scoped
+   reset instead. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+
+/* dark: classes only apply inside a .dark element, never from the OS setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  .lamplight-widget, .lamplight-widget *, .lamplight-widget ::before, .lamplight-widget ::after { box-sizing: border-box; border: 0 solid; }
+  .lamplight-widget button { margin: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .lamplight-widget :where(h1, h2, h3, p) { margin: 0; font: inherit; }
+  .lamplight-widget :where(svg, canvas) { display: block; }
+}
